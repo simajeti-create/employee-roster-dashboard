@@ -1,17 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import EmployeeForm from '../components/employees/EmployeeForm.jsx';
 import ImportEmployeesModal from '../components/employees/ImportEmployeesModal.jsx';
 import EmployeeList from '../components/employees/EmployeeList.jsx';
-import { useCanEdit, VIEW_ONLY_TITLE } from '../context/auth.js';
+import { useCanEdit, useCanImport, VIEW_ONLY_TITLE } from '../context/auth.js';
 import * as employeesApi from '../api/employees.js';
 
 export default function Employees() {
   const canEdit = useCanEdit();
+  const canImport = useCanImport();
   const [employees, setEmployees] = useState([]);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const formRef = useRef(null);
+
+  // Bring the form into view when Edit / Add is clicked far down the list.
+  useEffect(() => {
+    if (showForm) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showForm, editing]);
 
   async function load() {
     setLoading(true);
@@ -59,6 +66,8 @@ export default function Employees() {
             className="ml-auto px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
             style={{ color: '#6C4CF1', background: '#fff', border: '1px solid #D5CBFB' }}
             onClick={() => setShowImport(true)}
+            disabled={!canImport}
+            title={canImport ? undefined : VIEW_ONLY_TITLE}
           >
             Import from Excel
           </button>
@@ -77,7 +86,7 @@ export default function Employees() {
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-2xl p-6" style={{ border: '1px solid #E6E4EF' }}>
+        <div ref={formRef} className="bg-white rounded-2xl p-6 scroll-mt-4" style={{ border: '1px solid #E6E4EF' }}>
           <EmployeeForm
             initial={editing}
             onSave={handleSave}

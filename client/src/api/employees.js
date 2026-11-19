@@ -13,6 +13,10 @@ export function updateEmployee(id, data) {
   return put(`/employees/${id}`, data);
 }
 
+export function resetPassword(id, password) {
+  return post(`/employees/${id}/reset-password`, { password });
+}
+
 export function importEmployees(rows) {
   return post('/employees/import', { rows });
 }

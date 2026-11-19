@@ -30,7 +30,7 @@ export default function EmployeeList({ employees, onEdit, onDelete, readOnly }) 
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="soft-table-scroll">
       <table className="soft-table">
         <thead>
           <tr>
@@ -44,6 +44,9 @@ export default function EmployeeList({ employees, onEdit, onDelete, readOnly }) 
             <th>Service Offering</th>
             <th>Project Name</th>
             <th>WBS</th>
+            <th>Entity</th>
+            <th>USI Engagement leader</th>
+            <th>USI leader Email ID</th>
             <th>Default shift</th>
             <th>Status</th>
             <th></th>
@@ -69,7 +72,7 @@ export default function EmployeeList({ employees, onEdit, onDelete, readOnly }) 
               <td className="text-gray-500 text-sm">{emp.email || <span className="text-gray-300">—</span>}</td>
               <td className="text-gray-500 text-sm">{emp.department}</td>
               <td className="text-gray-500 text-sm">{emp.role}</td>
-              {[emp.business, emp.offering_portfolio, emp.service_offering, emp.project_name, emp.project_wbs].map((v, i) => (
+              {[emp.business, emp.offering_portfolio, emp.service_offering, emp.project_name, emp.project_wbs, emp.entity, emp.usi_leader_name, emp.usi_leader_email].map((v, i) => (
                 <td key={i} className="text-gray-500 text-sm">{v || <span className="text-gray-300">—</span>}</td>
               ))}
               <td className="text-sm">

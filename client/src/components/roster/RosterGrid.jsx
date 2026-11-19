@@ -4,7 +4,7 @@ import * as leavesApi from '../../api/leaves.js';
 import * as undoApi from '../../api/undo.js';
 import ShiftEditor from './ShiftEditor.jsx';
 import BulkShiftModal from './BulkShiftModal.jsx';
-import { useCanEdit, VIEW_ONLY_TITLE } from '../../context/auth.js';
+import { useCanEdit, useCanImport, VIEW_ONLY_TITLE } from '../../context/auth.js';
 import ImportRosterModal from './ImportRosterModal.jsx';
 import { weekDates, addDays, startOfWeek, todayStr } from '../../utils/dateUtils.js';
 
@@ -41,6 +41,7 @@ function dayHeader(dateStr) {
 
 export default function RosterGrid({ employees, weekStart, onWeekChange }) {
   const canEdit = useCanEdit();
+  const canImport = useCanImport();
   const [shifts, setShifts] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,7 +109,19 @@ export default function RosterGrid({ employees, weekStart, onWeekChange }) {
         l.employee_id === employeeId &&
         l.start_date <= date &&
         l.end_date >= date &&
-        l.status === 'approved'
+        l.status === 'approved' &&
+        !l.half_day // a half day leaves the person working, so it never replaces the shift
+    );
+  }
+
+  function findHalfDayLeave(employeeId, date) {
+    return leaves.find(
+      (l) =>
+        l.employee_id === employeeId &&
+        l.start_date <= date &&
+        l.end_date >= date &&
+        l.status === 'approved' &&
+        l.half_day
     );
   }
 
@@ -232,6 +245,8 @@ export default function RosterGrid({ employees, weekStart, onWeekChange }) {
         </button>
         <button
           onClick={() => setImportOpen(true)}
+          disabled={!canImport}
+          title={canImport ? undefined : VIEW_ONLY_TITLE}
           className="rounded-full text-sm font-medium"
           style={{ color: '#6C4CF1', borderColor: '#D5CBFB' }}
         >
@@ -361,6 +376,27 @@ export default function RosterGrid({ employees, weekStart, onWeekChange }) {
                       );
                     } else {
                       pill = <span className="text-gray-300 text-lg leading-none">+</span>;
+                    }
+
+                    // Half Day PTO: keep the shift pill and add a small tag under it.
+                    if (findHalfDayLeave(employee.id, date)) {
+                      const tag = (
+                        <div
+                          title="Half Day PTO"
+                          className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                          style={{ background: LEAVE_COLORS.paid.bg, color: LEAVE_COLORS.paid.fg, whiteSpace: 'nowrap' }}
+                        >
+                          ½ PTO
+                        </div>
+                      );
+                      pill = leave
+                        ? pill
+                        : (
+                          <div className="flex flex-col items-center gap-1">
+                            {shift || showDefault ? pill : null}
+                            {tag}
+                          </div>
+                        );
                     }
 
                     return (

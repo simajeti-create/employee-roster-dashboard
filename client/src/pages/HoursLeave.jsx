@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import * as reportsApi from '../api/reports.js';
+import { logExport } from '../api/activity.js';
 import PeriodSelector, { usePeriod } from '../components/common/PeriodSelector.jsx';
 import { PageHeader, StatTile } from '../components/common/InsightBits.jsx';
 import { avatarGradient, initials } from '../components/active/CurrentlyActiveWidget.jsx';
@@ -78,7 +79,9 @@ export default function HoursLeave() {
     sheet['!cols'] = [{ wch: 30 }, { wch: 20 }, { wch: 14 }, { wch: 12 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, sheet, 'Hours & leave');
-    XLSX.writeFile(wb, `Hours_Leave_${start}_to_${end}.xlsx`);
+    const filename = `Hours_Leave_${start}_to_${end}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    logExport('Hours & leave report', filename);
   }
 
   return (

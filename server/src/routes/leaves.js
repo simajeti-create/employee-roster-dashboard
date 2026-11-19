@@ -4,6 +4,8 @@ import * as leaveController from '../controllers/leaveController.js';
 const router = Router();
 
 router.post('/import', leaveController.importLeaves);
+router.post('/request', leaveController.request);
+router.post('/:id/decision', leaveController.decide);
 router.get('/', leaveController.list);
 router.get('/:id', leaveController.get);
 router.post('/', leaveController.create);

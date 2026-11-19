@@ -36,6 +36,14 @@ export function createLeave({ employee_id, leave_type, start_date, end_date, sta
   return getLeave(Number(result.lastInsertRowid));
 }
 
+export function markRequested(id, username) {
+  db.prepare('UPDATE leaves SET requested_by = ? WHERE id = ?').run(username, id);
+}
+
+export function markDecided(id, username) {
+  db.prepare("UPDATE leaves SET decided_by = ?, decided_at = datetime('now') WHERE id = ?").run(username, id);
+}
+
 export function updateLeave(id, { leave_type, start_date, end_date, status, reason }) {
   const existing = getLeave(id);
   if (!existing) return null;
@@ -59,17 +67,27 @@ export function deleteLeave(id) {
   return result.changes > 0;
 }
 
+// Full-day leave only: half-day leave (half_day = 1) leaves the person working, so it must not
+// block shifts, flip their status to "On Leave" or remove the day from NSA.
 export function listApprovedLeavesCoveringDate(date) {
   return db.prepare(`
     SELECT * FROM leaves
-    WHERE status = 'approved' AND start_date <= ? AND end_date >= ?
+    WHERE status = 'approved' AND half_day = 0 AND start_date <= ? AND end_date >= ?
   `).all(date, date);
 }
 
 export function listLeavesForDateRange(start, end) {
   return db.prepare(`
     SELECT * FROM leaves
-    WHERE status = 'approved' AND start_date <= ? AND end_date >= ?
+    WHERE status = 'approved' AND half_day = 0 AND start_date <= ? AND end_date >= ?
+  `).all(end, start);
+}
+
+// Half-day leave in a range, counted as 0.5 day in the hours and leave report.
+export function listHalfDayLeavesForDateRange(start, end) {
+  return db.prepare(`
+    SELECT * FROM leaves
+    WHERE status = 'approved' AND half_day = 1 AND start_date <= ? AND end_date >= ?
   `).all(end, start);
 }
 

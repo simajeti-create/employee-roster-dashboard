@@ -1,4 +1,5 @@
 import db from '../db/connection.js';
+import { isReservedLogin } from './authService.js';
 
 export function listEmployees({ department, employment_status } = {}) {
   let sql = 'SELECT * FROM employees WHERE 1=1';
@@ -19,10 +20,20 @@ export function getEmployee(id) {
   return db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
 }
 
-export function createEmployee({ name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs }) {
+// Default login for a new employee: their name in lowercase letters and digits only
+// ("Abhiram, Potlapalli" -> "abhirampotlapalli"), numbered if that is already taken.
+export function defaultLoginUsername(name) {
+  const base = String(name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!base) return null;
+  let candidate = base;
+  for (let n = 2; getEmployeeByLogin(candidate) || isReservedLogin(candidate); n++) candidate = `${base}${n}`;
+  return candidate;
+}
+
+export function createEmployee({ name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs, entity, usi_leader_name, usi_leader_email, login_username }) {
   const stmt = db.prepare(`
-    INSERT INTO employees (name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO employees (name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs, entity, usi_leader_name, usi_leader_email, login_username)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const result = stmt.run(
     name,
@@ -37,17 +48,21 @@ export function createEmployee({ name, department, role, default_shift_start, de
     business || null,
     offering_portfolio || null,
     service_offering || null,
-    project_wbs || null
+    project_wbs || null,
+    entity || null,
+    usi_leader_name || null,
+    usi_leader_email || null,
+    String(login_username ?? '').trim() || defaultLoginUsername(name)
   );
   return getEmployee(Number(result.lastInsertRowid));
 }
 
-export function updateEmployee(id, { name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs }) {
+export function updateEmployee(id, { name, department, role, default_shift_start, default_shift_end, employment_status, email, project_name, employee_code, business, offering_portfolio, service_offering, project_wbs, entity, usi_leader_name, usi_leader_email, login_username }) {
   const existing = getEmployee(id);
   if (!existing) return null;
   const stmt = db.prepare(`
     UPDATE employees
-    SET name = ?, department = ?, role = ?, default_shift_start = ?, default_shift_end = ?, employment_status = ?, email = ?, project_name = ?, employee_code = ?, business = ?, offering_portfolio = ?, service_offering = ?, project_wbs = ?
+    SET name = ?, department = ?, role = ?, default_shift_start = ?, default_shift_end = ?, employment_status = ?, email = ?, project_name = ?, employee_code = ?, business = ?, offering_portfolio = ?, service_offering = ?, project_wbs = ?, entity = ?, usi_leader_name = ?, usi_leader_email = ?, login_username = ?
     WHERE id = ?
   `);
   stmt.run(
@@ -64,9 +79,17 @@ export function updateEmployee(id, { name, department, role, default_shift_start
     offering_portfolio !== undefined ? offering_portfolio || null : existing.offering_portfolio,
     service_offering !== undefined ? service_offering || null : existing.service_offering,
     project_wbs !== undefined ? project_wbs || null : existing.project_wbs,
+    entity !== undefined ? entity || null : existing.entity,
+    usi_leader_name !== undefined ? usi_leader_name || null : existing.usi_leader_name,
+    usi_leader_email !== undefined ? usi_leader_email || null : existing.usi_leader_email,
+    login_username !== undefined ? String(login_username).trim() || null : existing.login_username,
     id
   );
   return getEmployee(id);
+}
+
+export function getEmployeeByLogin(username) {
+  return db.prepare('SELECT * FROM employees WHERE lower(login_username) = ?').get(String(username).trim().toLowerCase());
 }
 
 export function deleteEmployee(id) {
@@ -78,6 +101,7 @@ export function deleteEmployee(id) {
 // cell sets the value, an empty cell clears it (except name, Emp No. and email). A column missing from the sheet is left alone.
 const IMPORT_FIELDS = [
   'employee_code', 'email', 'name', 'business', 'offering_portfolio', 'service_offering', 'project_name', 'project_wbs',
+  'entity', 'usi_leader_name', 'usi_leader_email',
 ];
 
 const clean = (v) => String(v ?? '').trim();
@@ -93,9 +117,8 @@ export function importEmployees(rows) {
   const byCode = db.prepare('SELECT * FROM employees WHERE employee_code = ?');
   const byEmail = db.prepare('SELECT * FROM employees WHERE lower(email) = ?');
   const insert = db.prepare(`
-    INSERT INTO employees (name, department, role, employment_status, employee_code, email, business,
-                           offering_portfolio, service_offering, project_name, project_wbs)
-    VALUES (?, 'Unassigned', 'Employee', 'active', ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO employees (department, role, employment_status, ${IMPORT_FIELDS.join(', ')}, login_username)
+    VALUES ('Unassigned', 'Employee', 'active', ${IMPORT_FIELDS.map(() => '?').join(', ')}, ?)
   `);
 
   db.exec('BEGIN');
@@ -122,10 +145,8 @@ export function importEmployees(rows) {
 
       if (!existing) {
         if (!val.name) return skip('Name is required for a new employee');
-        insert.run(
-          val.name, code || null, email || null, val.business || null, val.offering_portfolio || null,
-          val.service_offering || null, val.project_name || null, val.project_wbs || null
-        );
+        // Columns absent from the sheet (or empty cells) are stored as blank.
+        insert.run(...IMPORT_FIELDS.map((f) => val[f] || null), defaultLoginUsername(val.name));
         result.created++;
         return;
       }

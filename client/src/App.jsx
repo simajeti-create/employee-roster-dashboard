@@ -9,6 +9,7 @@ import Roster from './pages/Roster.jsx';
 import LeaveCalendar from './pages/LeaveCalendar.jsx';
 import TeamOverview from './pages/TeamOverview.jsx';
 import Login from './pages/Login.jsx';
+import ActivityLog from './pages/ActivityLog.jsx';
 import { AuthContext } from './context/auth.js';
 import { setToken } from './api/client.js';
 
@@ -76,6 +77,7 @@ const PAGE_NAMES = {
   '/hours-leave': 'Hours & leave',
   '/leave-calendar': 'Leave calendar',
   '/team':           'Team overview',
+  '/activity':       'Activity log',
 };
 
 const NAV_GROUPS = [
@@ -107,6 +109,13 @@ const NAV_GROUPS = [
       { to: '/hours-leave', isNavLink: true, Icon: IconClock, label: 'Hours & leave' },
     ],
   },
+  {
+    label: 'Administration',
+    superAdminOnly: true,
+    items: [
+      { to: '/activity', isNavLink: true, Icon: IconClock, label: 'Activity log' },
+    ],
+  },
 ];
 
 function userInitials(username) {
@@ -124,7 +133,7 @@ function Shell({ user, onLogout }) {
 
       {/* ── Sidebar ─────────────────────────────────────────── */}
       <aside
-        className="flex flex-col shrink-0"
+        className="flex flex-col shrink-0 sticky top-0 h-screen self-start"
         style={{ width: 240, background: 'linear-gradient(180deg, #14141F 0%, #1D1D2C 100%)' }}
       >
         {/* Logo block */}
@@ -155,7 +164,7 @@ function Shell({ user, onLogout }) {
 
         {/* Nav groups */}
         <nav className="flex-1 overflow-y-auto px-3 pt-4 pb-2 flex flex-col gap-5">
-          {NAV_GROUPS.map((group) => (
+          {NAV_GROUPS.filter((g) => !g.superAdminOnly || user.role === 'super_admin').map((group) => (
             <div key={group.label}>
               <p
                 className="font-grotesk text-xs font-semibold uppercase px-3 mb-1.5"
@@ -287,6 +296,7 @@ function Shell({ user, onLogout }) {
               <Route path="/hours-leave" element={<HoursLeave />} />
               <Route path="/leave-calendar" element={<LeaveCalendar />} />
               <Route path="/team"           element={<TeamOverview />} />
+              {user.role === 'super_admin' && <Route path="/activity" element={<ActivityLog />} />}
             </Routes>
           </div>
         </main>

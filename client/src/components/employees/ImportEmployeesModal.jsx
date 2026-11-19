@@ -14,6 +14,9 @@ const COLUMNS = [
   { field: 'service_offering',   label: 'Service Offering',    aliases: ['serviceoffering'] },
   { field: 'project_name',       label: 'Project Name',        aliases: ['projectname'] },
   { field: 'project_wbs',        label: 'Project/ Client WBS', aliases: ['projectclientwbs', 'projectwbs', 'clientwbs', 'wbs'] },
+  { field: 'entity',             label: 'Entity',              aliases: ['entity'] },
+  { field: 'usi_leader_name',    label: 'USI Engagement leader Name',     aliases: ['usiengagementleadername'] },
+  { field: 'usi_leader_email',   label: 'USI Engagement leader Email ID', aliases: ['usiengagementleaderemailid', 'usiengagementleaderemail'] },
 ];
 
 export default function ImportEmployeesModal({ onClose, onImported }) {
@@ -76,7 +79,7 @@ export default function ImportEmployeesModal({ onClose, onImported }) {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+      <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4">
         <h3 className="text-base font-semibold text-gray-900 mb-4">Import employees</h3>
 
         {!result ? (
@@ -84,9 +87,10 @@ export default function ImportEmployeesModal({ onClose, onImported }) {
             <p className="text-sm text-gray-500 mb-4">
               Columns: <strong>Emp No.</strong>, <strong>Email ID</strong>, <strong>Name</strong>, <strong>Business</strong>,{' '}
               <strong>Offering Portfolio</strong>, <strong>Service Offering</strong>, <strong>Project Name</strong>,{' '}
-              <strong>Project/ Client WBS</strong>. Empty cells are left blank. Employees already in the system
-              (matched by Emp No., then Email ID) are updated to match the sheet; new ones are added. Anyone missing
-              from the sheet is kept as is.
+              <strong>Project/ Client WBS</strong>, <strong>Entity</strong>,{' '}
+              <strong>USI Engagement leader Name</strong> and <strong>USI Engagement leader Email ID</strong>. Empty
+              cells are left blank. Employees already in the system (matched by Emp No., then Email ID) are updated to
+              match the sheet; new ones are added. Anyone missing from the sheet is kept as is.
             </p>
 
             <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} />

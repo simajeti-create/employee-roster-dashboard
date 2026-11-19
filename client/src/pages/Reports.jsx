@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { downloadNsaWorkbook } from '../utils/nsaExport.js';
 import * as reportsApi from '../api/reports.js';
+import { logExport } from '../api/activity.js';
 import PeriodSelector, { usePeriod } from '../components/common/PeriodSelector.jsx';
 
 function NsaBarChart({ rows }) {
@@ -89,7 +90,9 @@ export default function Reports() {
   }, [start, end, rangeValid]);
 
   function exportToExcel() {
-    downloadNsaWorkbook(nsaRows, `NSA_Report_${start}_to_${end}.xlsx`);
+    const filename = `NSA_Report_${start}_to_${end}.xlsx`;
+    downloadNsaWorkbook(nsaRows, filename);
+    logExport('NSA report', filename);
   }
 
   const totalAmount = (nsaRows ?? []).reduce((s, r) => s + (Number(r.total_amount) || 0), 0);

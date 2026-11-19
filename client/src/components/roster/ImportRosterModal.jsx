@@ -2,11 +2,19 @@ import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import Modal from '../common/Modal.jsx';
 import * as shiftsApi from '../../api/shifts.js';
+import { downloadRosterSample } from '../../utils/rosterSample.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const norm = (h) => String(h).toLowerCase().replace(/[^a-z]/g, '');
+
+// Cell text -> code; "Half Day PTO", "half-day pto" and "HalfDay" are all the half-day code.
+function cellCode(v) {
+  const text = String(v).trim().toUpperCase();
+  const letters = text.replace(/[^A-Z0-9]/g, '');
+  return letters === 'HALFDAYPTO' || letters === 'HALFDAY' ? 'HALF' : text;
+}
 
 // "1-Oct" / "1 Oct" -> {day, month}; also copes with a header Excel turned into "10/1/26".
 function parseDayHeader(h) {
@@ -47,7 +55,7 @@ export default function ImportRosterModal({ defaultYear, onClose, onImported }) 
         const headers = (raw[0] ?? []).map(String);
 
         const emailCol = headers.findIndex((h) => norm(h).includes('email'));
-        const codeCol = headers.findIndex((h) => norm(h).includes('employeeid') || norm(h).includes('empid'));
+        const codeCol = headers.findIndex((h) => norm(h).includes('employeeid') || norm(h).includes('empid') || norm(h).includes('empno'));
         if (emailCol < 0 && codeCol < 0) {
           setError('Could not find "Deloitte Email ID" or "Employee ID" columns in the first row.');
           return;
@@ -84,10 +92,10 @@ export default function ImportRosterModal({ defaultYear, onClose, onImported }) 
           })
           .filter((r) => r.email || r.employee_code);
 
-        const counts = { S1: 0, S2: 0, PTO: 0, X: 0 };
+        const counts = { S1: 0, S2: 0, PTO: 0, HALF: 0, X: 0 };
         for (const r of rows) {
           for (const v of Object.values(r.days)) {
-            const k = v.toUpperCase();
+            const k = cellCode(v);
             if (k in counts) counts[k]++;
           }
         }
@@ -132,8 +140,16 @@ export default function ImportRosterModal({ defaultYear, onClose, onImported }) 
           <p className="text-sm text-gray-500 mb-4 mt-0">
             Columns: <strong>Deloitte Email ID</strong>, <strong>Employee ID</strong>, then one column per day
             (1-Oct, 2-Oct, ...). Cell codes: <strong>S1</strong> / <strong>S2</strong> shift, <strong>PTO</strong> holiday,{' '}
-            <strong>X</strong> terminated. Blank cells are left unchanged. Only S2 counts towards NSA.
+            <strong>Half Day PTO</strong> half-day holiday (saved as S1 with a ½ PTO tag, not counted for NSA), <strong>X</strong> terminated.
+            Blank cells are left unchanged. Only S2 counts towards NSA.
           </p>
+          <button
+            type="button"
+            className="mb-4 -mt-1 text-sm font-medium text-violet-600 hover:text-violet-800 underline bg-transparent border-0 p-0 cursor-pointer"
+            onClick={() => downloadRosterSample(Number(year) || new Date().getFullYear(), new Date().getMonth() + 1)}
+          >
+            ⬇ Download sample Excel
+          </button>
 
           <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} />
           <button
@@ -147,7 +163,7 @@ export default function ImportRosterModal({ defaultYear, onClose, onImported }) 
           {parsed && (
             <div className="mt-4 p-3 bg-violet-50 rounded-xl text-sm text-violet-800">
               <strong>{MONTH_NAMES[parsed.month - 1]}</strong> · {parsed.rows.length} employee
-              {parsed.rows.length !== 1 ? 's' : ''} · S1 {parsed.counts.S1} · S2 {parsed.counts.S2} · PTO {parsed.counts.PTO} · X {parsed.counts.X}
+              {parsed.rows.length !== 1 ? 's' : ''} · S1 {parsed.counts.S1} · S2 {parsed.counts.S2} · PTO {parsed.counts.PTO} · Half Day PTO {parsed.counts.HALF} · X {parsed.counts.X}
             </div>
           )}
 
@@ -188,6 +204,7 @@ export default function ImportRosterModal({ defaultYear, onClose, onImported }) 
               <span>
                 <strong>{result.shifts}</strong> shift{result.shifts !== 1 ? 's' : ''} saved, <strong>{result.pto}</strong> PTO day
                 {result.pto !== 1 ? 's' : ''} saved
+                {result.halfDayPto > 0 && <>, <strong>{result.halfDayPto}</strong> half-day PTO saved as S1</>}
                 {result.terminated.length > 0 && <>, <strong>{result.terminated.length}</strong> marked terminated</>}.
               </span>
             </div>

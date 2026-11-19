@@ -1,6 +1,6 @@
 import db from '../db/connection.js';
 import { startOfWeek, addDays, diffHours, todayDate } from '../utils/dateUtils.js';
-import { listLeavesForDateRange } from './leaveService.js';
+import { listLeavesForDateRange, listHalfDayLeavesForDateRange } from './leaveService.js';
 
 function weekdaysInRange(start, end) {
   const days = [];
@@ -43,6 +43,7 @@ function buildSummary(weekStart, weekEnd) {
   }
 
   const leaves = listLeavesForDateRange(weekStart, weekEnd);
+  const halfDayLeaves = listHalfDayLeavesForDateRange(weekStart, weekEnd);
   const weekdays = weekdaysInRange(weekStart, weekEnd);
 
   const summary = employees.map((employee) => {
@@ -88,6 +89,16 @@ function buildSummary(weekStart, weekEnd) {
       leaveDays += days;
       leaveBreakdown[leave.leave_type] = (leaveBreakdown[leave.leave_type] || 0) + days;
     }
+    // Half-day PTO counts as 0.5 day each; the person still worked, so hours are untouched.
+    for (const leave of halfDayLeaves.filter((l) => l.employee_id === employee.id)) {
+      const clippedStart = leave.start_date < weekStart ? weekStart : leave.start_date;
+      const clippedEnd = leave.end_date > weekEnd ? weekEnd : leave.end_date;
+      const days = 0.5 * (Math.round(
+        (new Date(`${clippedEnd}T00:00:00`) - new Date(`${clippedStart}T00:00:00`)) / (1000 * 60 * 60 * 24)
+      ) + 1);
+      leaveDays += days;
+      leaveBreakdown['half day pto'] = (leaveBreakdown['half day pto'] || 0) + days;
+    }
 
     return {
       employee_id: employee.id,
@@ -106,7 +117,8 @@ export function getNsaReport({ start, end } = {}) {
   // Explicit qualifying shifts
   let sql = `
     SELECT e.id AS employee_id, e.email, e.name, e.project_name, e.employee_code, e.business,
-           e.offering_portfolio, e.service_offering, e.project_wbs, s.work_date
+           e.offering_portfolio, e.service_offering, e.project_wbs, e.entity, e.usi_leader_name,
+           e.usi_leader_email, s.work_date
     FROM shifts s
     JOIN employees e ON e.id = s.employee_id
     WHERE e.email IS NOT NULL AND e.email != ''
@@ -133,6 +145,9 @@ export function getNsaReport({ start, end } = {}) {
         offering_portfolio: row.offering_portfolio ?? '',
         service_offering: row.service_offering ?? '',
         project_wbs: row.project_wbs ?? '',
+        entity: row.entity ?? '',
+        usi_leader_name: row.usi_leader_name ?? '',
+        usi_leader_email: row.usi_leader_email ?? '',
         dates: new Set(),
       });
     }
@@ -162,7 +177,7 @@ export function getNsaReport({ start, end } = {}) {
     if (defaultNsaEmployees.length > 0) {
       const approvedLeaves = db.prepare(`
         SELECT * FROM leaves
-        WHERE status = 'approved' AND start_date <= ? AND end_date >= ?
+        WHERE status = 'approved' AND half_day = 0 AND start_date <= ? AND end_date >= ?
       `).all(effectiveEnd, effectiveStart);
 
       const leavesByEmpId = new Map();
@@ -191,6 +206,9 @@ export function getNsaReport({ start, end } = {}) {
               offering_portfolio: employee.offering_portfolio ?? '',
               service_offering: employee.service_offering ?? '',
               project_wbs: employee.project_wbs ?? '',
+              entity: employee.entity ?? '',
+              usi_leader_name: employee.usi_leader_name ?? '',
+              usi_leader_email: employee.usi_leader_email ?? '',
               dates: new Set(),
             };
             byEmployee.set(employee.email, entry);
@@ -218,6 +236,9 @@ export function getNsaReport({ start, end } = {}) {
         offering_portfolio: emp.offering_portfolio,
         service_offering: emp.service_offering,
         project_wbs: emp.project_wbs,
+        entity: emp.entity,
+        usi_leader_name: emp.usi_leader_name,
+        usi_leader_email: emp.usi_leader_email,
         type_of_allowance: 'Nightshift Allowance - Client (Temporary)',
         total_amount: emp.dates.size * 900,
         date_worked: formattedDates.join(', '),

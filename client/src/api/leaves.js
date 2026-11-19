@@ -17,6 +17,14 @@ export function deleteLeave(id) {
   return del(`/leaves/${id}`);
 }
 
+export function requestLeave(data) {
+  return post('/leaves/request', data);
+}
+
+export function decideLeave(id, status) {
+  return post(`/leaves/${id}/decision`, { status });
+}
+
 export function importLeaves(rows) {
   return post('/leaves/import', { rows });
 }

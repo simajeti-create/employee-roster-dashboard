@@ -160,6 +160,13 @@ button.danger:hover { background: #FCE8E5 !important; }
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
   color: #9ca3af; border-bottom: 1px solid #E6E4EF;
 }
+/* Scrolls in both directions inside the card, so the horizontal scrollbar stays visible at the
+   bottom edge and the header row stays pinned while moving up and down. */
+.soft-table-scroll { overflow: auto; max-height: calc(100vh - 240px); }
+.soft-table-scroll .soft-table th {
+  position: sticky; top: 0; z-index: 1; background: #fff;
+  border-bottom: none; box-shadow: inset 0 -1px 0 #E6E4EF;
+}
 .soft-table td {
   padding: 10px 14px; vertical-align: middle;
   border-bottom: 1px solid #F5F4FA;

@@ -51,7 +51,8 @@ function LeaveStatusStepper({ status }) {
   );
 }
 
-export default function LeaveList({ leaves, employeesById, onEdit, onDelete, readOnly }) {
+// onDecide(leave, 'approved' | 'rejected') shows Approve/Reject on pending rows (managers only).
+export default function LeaveList({ leaves, employeesById, onEdit, onDelete, onDecide, readOnly }) {
   if (leaves.length === 0) {
     return <p className="empty-state">No leave records match the current filters.</p>;
   }
@@ -89,6 +90,23 @@ export default function LeaveList({ leaves, employeesById, onEdit, onDelete, rea
               <td className="text-gray-500 text-sm">{leave.reason || '—'}</td>
               <td>
                 <div className="flex items-center gap-2">
+                  {onDecide && leave.status === 'pending' && (
+                    <>
+                      <button
+                        onClick={() => onDecide(leave, 'approved')}
+                        className="px-3 py-1 rounded-lg text-xs font-medium border border-green-200 text-green-700 hover:bg-green-50 transition-colors"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => onDecide(leave, 'rejected')}
+                        className="px-3 py-1 rounded-lg text-xs font-medium border border-red-100 text-red-500 hover:bg-red-50 transition-colors"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                  {onEdit && (
                   <button
                     onClick={() => onEdit(leave)}
                     disabled={readOnly}
@@ -96,6 +114,8 @@ export default function LeaveList({ leaves, employeesById, onEdit, onDelete, rea
                   >
                     Edit
                   </button>
+                  )}
+                  {onDelete && (
                   <button
                     className="px-3 py-1 rounded-lg text-xs font-medium border border-red-100 text-red-500 hover:bg-red-50 transition-colors"
                     onClick={() => onDelete(leave)}
@@ -103,6 +123,7 @@ export default function LeaveList({ leaves, employeesById, onEdit, onDelete, rea
                   >
                     Delete
                   </button>
+                  )}
                 </div>
               </td>
             </tr>
